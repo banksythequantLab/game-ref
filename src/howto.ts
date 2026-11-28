@@ -13,7 +13,7 @@ export function scenesFor(name: string, l: Lesson): Scene[] {
   s.push({ tag: "The goal", text: l.goal, pose: "thinking" });
   if (l.needs) s.push({ tag: "You need", text: l.needs, pose: "idle" });
   l.setup.forEach((t, i) => s.push({ tag: `Set up · ${i + 1} of ${l.setup.length}`, text: t, pose: i % 2 ? "idle" : "thinking" }));
-  l.turn.forEach((t, i) => s.push({ tag: `On your turn · ${i + 1} of ${l.turn.length}`, text: t, pose: i % 2 ? "appeal" : "idle" }));
+  l.turn.forEach((t, i) => s.push({ tag: `On your turn · ${i + 1} of ${l.turn.length}`, text: t, pose: i % 2 ? "yes" : "idle" }));
   s.push({ tag: "How it ends", text: l.winning, pose: "yes" });
   l.tips.forEach((t) => s.push({ tag: "Beginner tip", text: t, pose: "depends" }));
   s.push({ tag: "You're ready", text: `That's ${name}! Ask me any rule while you play.`, pose: "upheld", big: true });
