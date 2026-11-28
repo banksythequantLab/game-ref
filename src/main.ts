@@ -7,6 +7,7 @@ import { gameFromPdf, gameFromText } from "./ingest";
 import { callIt, appeal, needsAppeal, findVariations, teach, isTeachQuestion, type Ruling, type Lesson } from "./referee";
 import { zeb, line, whistle, preloadZeb, type Mood } from "./mascot";
 import { searchWiki, gameFromWiki } from "./wiki";
+import { openHowTo } from "./howto";
 import {
   playClip, stopClip, clipsOn, speak,
   canListen, listenOnce, startWakeWord, stopWakeWord, usingLocalSpeech, type Clip,
@@ -126,7 +127,30 @@ async function libraryGames(): Promise<Game[]> {
   return builtIn;
 }
 
+// Lessons pre-written for every built-in game (public/lessons.json, tools/make-lessons.mjs), so
+// "Watch how to play" works offline from the first launch. A lesson the player rewrote wins.
+let builtInLessons: Record<string, Lesson> = {};
+async function loadBuiltInLessons() {
+  try {
+    builtInLessons = (await (await fetch("/lessons.json")).json()) as Record<string, Lesson>;
+  } catch {
+    builtInLessons = {};
+  }
+}
+const lessonFor = (g: Game): Lesson | undefined => g.lesson ?? builtInLessons[g.id];
+
+function watchHowTo(): void {
+  const l = lessonFor(game);
+  if (!l) {
+    runLesson().then(() => { if (game.lesson) watchHowTo(); });
+    return;
+  }
+  const credit = game.source ? creditHtml().replace(/^ ?<span class="credit">· /, "").replace(/<\/span>$/, "") : "";
+  openHowTo(game.id, game.name, l, credit);
+}
+
 async function loadLibrary(selectId?: string) {
+  if (!Object.keys(builtInLessons).length) await loadBuiltInLessons();
   const stored = await listGames();
   const ids = new Set(stored.map((g) => g.id));
   for (const s of SAMPLES) if (!ids.has(s.id)) await saveGame(structuredClone(s));
@@ -501,8 +525,9 @@ function lessonSteps(l: Lesson): string[] {
 
 function renderLesson() {
   $("learn-game").textContent = game.name;
-  const l = game.lesson;
-  $("btn-teach").textContent = l ? "Rewrite lesson" : "Teach me this game";
+  const l = lessonFor(game);
+  $("btn-teach").textContent = l ? "↻ Rewrite lesson" : "Teach me this game";
+  $("btn-howto").textContent = `▶ How to play ${game.name}`;
   if (!l) {
     $("lesson").innerHTML = "";
     return;
@@ -519,7 +544,8 @@ function renderLesson() {
     <div class="meta"><span class="badge ${l.source}">${where}</span><span class="badge plain">${l.ms} ms</span>
       ${l.citedRuleIds.length ? `<span class="badge plain">From rules ${esc(l.citedRuleIds.slice(0, 6).join(", "))}</span>` : ""}</div>
     <div class="row walk">
-      <button id="btn-walk" class="primary">▶ Walk me through it</button>
+      <button id="btn-watch" class="primary">▶ Watch how to play</button>
+      <button id="btn-walk" class="ghost">Step through it</button>
       <button id="btn-walk-back" class="ghost hidden">◀ Back</button>
       <button id="btn-walk-next" class="ghost hidden">Next ▶</button>
       <span class="muted" id="walk-pos"></span>
@@ -527,9 +553,11 @@ function renderLesson() {
     <p class="walk-step hidden" id="walk-step"></p>
     ${game.source ? `<p class="credit">${creditHtml().replace(/^ ?<span class="credit">· /, "").replace(/<\/span>$/, "")}</p>` : ""}
   </div>`;
+  $("btn-watch").onclick = watchHowTo;
   $("btn-walk").onclick = () => {
     walk = { steps: lessonSteps(l), i: 0 };
     $("btn-walk").classList.add("hidden");
+    $("btn-watch").classList.add("hidden");
     $("btn-walk-back").classList.remove("hidden");
     $("btn-walk-next").classList.remove("hidden");
     showStep();
@@ -581,7 +609,7 @@ async function runLesson() {
     await saveGame(game);
     savedIds.add(game.id);
     renderLesson();
-    setZeb("yes", `Here's how to play ${game.name}. Tap "Walk me through it" and I'll take you step by step.`);
+    setZeb("yes", `Here's how to play ${game.name}. Tap "Watch how to play" and I'll show you.`);
     speak(`Here's how to play ${game.name}. ${l.goal}`);
   } catch (e) {
     $("lesson").innerHTML = `<p class="error">${esc(friendly(e))}</p>`;
@@ -590,6 +618,12 @@ async function runLesson() {
   btn.disabled = false;
 }
 $("btn-teach").onclick = runLesson;
+$("btn-howto").onclick = watchHowTo;
+// Dev-only hook used by tools/make-lessons.mjs to pre-write the built-in lessons (never in the production build).
+if (import.meta.env.MODE === "development") {
+  (window as unknown as { __lessonFor: (id: string) => Promise<Lesson> }).__lessonFor = (id) => teach(games.find((g) => g.id === id)!);
+  (window as unknown as { __gameIds: () => string[] }).__gameIds = () => games.map((g) => g.id);
+}
 
 $("btn-call").onclick = async () => {
   const q = $<HTMLTextAreaElement>("question").value.trim();
@@ -598,11 +632,10 @@ $("btn-call").onclick = async () => {
   const box = $("ruling");
   // "How do you play gin?" wants a lesson, not a YES/NO ruling.
   if (isTeachQuestion(q) && !photo) {
-    box.innerHTML = `<p class="muted">That's a how-to-play question, so Zeb is teaching it below in Learn to play.</p>`;
-    if (game.lesson) {
-      $("learn-card").scrollIntoView({ behavior: "smooth", block: "start" });
-      setZeb("yes", `Here's how to play ${game.name}. Tap "Walk me through it" and I'll take you step by step.`);
-      speak(`Here's how to play ${game.name}. ${game.lesson.goal}`);
+    box.innerHTML = `<p class="muted">That's a how-to-play question, so Zeb is showing you how to play ${esc(game.name)}. The written lesson is below in Learn to play.</p>`;
+    if (lessonFor(game)) {
+      setZeb("yes", `Here's how to play ${game.name}.`);
+      watchHowTo();
     } else await runLesson();
     return;
   }
