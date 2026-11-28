@@ -4,6 +4,8 @@
 // a rendered MP4 exists for the game (public/videos/manifest.json), that video plays instead, with a switch back.
 import type { Lesson } from "./referee";
 import { soundOn } from "./fun";
+// The Android app serves its own copy of the site offline; HD videos live only on the hosted site.
+const HD_BASE = location.hostname === "appassets.androidplatform.net" ? "https://game-ref-d0107.web.app" : "";
 
 type Pose = "idle" | "thinking" | "yes" | "no" | "depends" | "appeal" | "upheld";
 interface Scene { tag: string; text: string; pose: Pose; big?: boolean }
@@ -24,11 +26,11 @@ let videoManifest: Record<string, string> | null = null;
 async function onlineVideo(id: string): Promise<string | null> {
   if (!navigator.onLine) return null;
   try {
-    videoManifest ??= (await (await fetch("/videos/manifest.json", { cache: "no-cache" })).json()) as Record<string, string>;
+    videoManifest ??= (await (await fetch(`${HD_BASE}/videos/manifest.json`, { cache: "no-cache" })).json()) as Record<string, string>;
   } catch {
     videoManifest = {};
   }
-  return videoManifest[id] ?? null;
+  return videoManifest[id] ? HD_BASE + videoManifest[id] : null;
 }
 
 /** Speak and resolve when done (or after a reading-time estimate when sound is off / no completion event). */
