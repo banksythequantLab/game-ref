@@ -8,6 +8,8 @@ export interface Ruling {
   verdict: Verdict;
   ruling: string;
   explanation: string;
+  /** The rule sentence(s) that decide it, copied before the verdict (small models reason better this way). */
+  deciding?: string;
   citedRuleIds: string[];
   confidence: number;
   source: "on_device" | "in_cloud";
@@ -30,6 +32,7 @@ function refereePrompt(game: Game, sections: Section[], question: string, hasPho
   return `You are Game Ref, the impartial referee for the game "${game.name}".
 Decide the player's question using ONLY the RULES and ACTIVE HOUSE RULES below.
 House rules override the rulebook wherever they conflict.
+FIRST fill "deciding": copy, word for word, the sentence(s) from the RULES that decide this question (for example the sentence listing when a move is allowed). THEN decide the verdict from that sentence: if the question breaks any condition in it, the verdict is NO.
 "verdict" is the direct answer to the question: YES (it is allowed / it is true) or NO (it is not allowed / it is not true).
 If the rules do not settle it, answer DEPENDS and say exactly what would decide it.
 "ruling" is one short sentence a player can read aloud. "explanation" is 1-3 sentences.
@@ -49,7 +52,8 @@ function parse(text: string): Omit<Ruling, "source" | "stage" | "ms" | "question
   const raw = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "");
   const j = JSON.parse(raw);
   const alias: Record<string, Verdict> = { ALLOWED: "YES", NOT_ALLOWED: "NO" };
-  const verdict: Verdict = ["YES", "NO", "DEPENDS"].includes(j.verdict) ? j.verdict : (alias[j.verdict] ?? "DEPENDS");
+  const v = String(j.verdict ?? "").trim().toUpperCase().replace(/^IT\s+/, "").replace(/[\s-]+/g, "_").replace(/[^A-Z_]/g, "");
+  const verdict: Verdict = (["YES", "NO", "DEPENDS"] as string[]).includes(v) ? (v as Verdict) : (alias[v] ?? "DEPENDS");
   let confidence = Number(j.confidence);
   if (!Number.isFinite(confidence)) confidence = 0.5;
   if (confidence > 1) confidence = confidence / 100;
@@ -57,6 +61,7 @@ function parse(text: string): Omit<Ruling, "source" | "stage" | "ms" | "question
     verdict,
     ruling: String(j.ruling ?? ""),
     explanation: String(j.explanation ?? ""),
+    deciding: j.deciding ? String(j.deciding) : undefined,
     citedRuleIds: Array.isArray(j.citedRuleIds) ? j.citedRuleIds.map(String) : [],
     confidence: Math.max(0, Math.min(1, confidence)),
   };
@@ -110,7 +115,8 @@ export async function callIt(game: Game, question: string, photo?: Part, onSlow?
   let res = await Promise.race([
     primary.catch((e) => {
       // No on-device model (e.g. phones): the SDK went to the cloud and that call hit a busy error.
-      if (navigator.onLine && isBusyError(e)) return "busy" as const;
+      // Any other on-device/SDK failure while online (e.g. Android AICore "background use blocked") also goes to the cloud.
+      if (navigator.onLine) return "busy" as const;
       throw e;
     }),
     stalled,
@@ -308,7 +314,8 @@ export async function teach(game: Game, onSlow?: () => void): Promise<Lesson> {
     const stalled = new Promise<"stalled">((r) => (timer = setTimeout(() => r("stalled"), ON_DEVICE_TIMEOUT_MS)));
     const first = await Promise.race([
       primary.catch((e) => {
-        if (navigator.onLine && isBusyError(e)) return "busy" as const;
+        // Any other on-device/SDK failure while online (e.g. Android AICore "background use blocked") also goes to the cloud.
+      if (navigator.onLine) return "busy" as const;
         throw e;
       }),
       stalled,

@@ -121,6 +121,7 @@ export const ai = getAI(app, { backend: new GoogleAIBackend() });
 export const rulingSchema = Schema.object({
   properties: {
     observed: Schema.string(),
+    deciding: Schema.string(),
     verdict: Schema.enumString({ enum: ["YES", "NO", "DEPENDS"] }),
     ruling: Schema.string(),
     explanation: Schema.string(),
@@ -128,7 +129,7 @@ export const rulingSchema = Schema.object({
     confidence: Schema.number(),
   },
   optionalProperties: ["observed"],
-  propertyOrdering: ["observed", "verdict", "ruling", "explanation", "citedRuleIds", "confidence"],
+  propertyOrdering: ["observed", "deciding", "verdict", "ruling", "explanation", "citedRuleIds", "confidence"],
 });
 
 export const sectionsSchema = Schema.object({

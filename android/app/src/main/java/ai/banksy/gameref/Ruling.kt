@@ -4,17 +4,20 @@ import com.google.firebase.ai.annotations.Generable
 import com.google.firebase.ai.annotations.Guide
 import kotlinx.serialization.Serializable
 
-@Serializable
-enum class Verdict { YES, NO, DEPENDS }
-
 /** The shape of every ruling. KSP turns this into a schema the on-device model and the cloud both follow. */
 @Serializable
 @Generable(description = "A referee's ruling on a board or card game question")
 data class RulingOut(
     @Guide(description = "Only when a photo was given: what the photo shows, before ruling")
     val observed: String? = null,
-    @Guide(description = "YES if the move or action is allowed, NO if it is not, DEPENDS if it depends on details")
-    val verdict: Verdict,
+    // Filled BEFORE the verdict: small on-device models answer rule questions more reliably when they first copy the
+    // sentence that decides it (Nov 29: Nano on a Fold7 said castling out of check was allowed without this).
+    @Guide(description = "The sentence or sentences from the rules that decide this question, copied word for word")
+    val deciding: String,
+    // A plain String, not an enum: firebase-ai-ondevice 16.0.0-beta08 rejects enum fields on-device ("Verdict is neither a
+    // registered @Generable type nor a directly supported basic type"), which silently pushed every ruling to the cloud.
+    @Guide(description = "Exactly one word: YES if the move or action is allowed, NO if it is not, DEPENDS if it depends on details")
+    val verdict: String,
     @Guide(description = "One-sentence ruling")
     val ruling: String,
     @Guide(description = "Short explanation that refers to the rules")

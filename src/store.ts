@@ -59,7 +59,8 @@ function tokens(s: string): string[] {
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)
     .filter((t) => t.length > 1 && !STOP.has(t))
-    .map((t) => t.replace(/(ing|es|s)$/, ""));
+    // Light stemming so "castle" meets "castling", "move" meets "moved"/"moves", "capture" meets "captured".
+    .map((t) => (t.length > 4 ? t.replace(/(ing|ed|es|s)$/, "").replace(/e$/, "") : t.replace(/s$/, "")));
 }
 
 /** Top sections for a question, capped by a character budget that fits Gemini Nano's context. */

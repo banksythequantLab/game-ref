@@ -313,3 +313,4 @@ main > *, .ask-grid > *, .pick-row > * { min-width: 0; }
 .ht-frame { container-type: size; }
 .ht-scene .ht-zeb { height: auto; max-height: calc(100cqh - 110px); width: 100%; object-fit: contain; align-self: center; }
 @media (max-width: 640px) { .ht-scene .ht-zeb { width: auto; max-height: calc(48cqh - 40px); } }
+.deciding { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--yellow); background: rgba(245,197,24,.07); border-radius: 6px; font-size: .9rem; color: #d9dbe0; }

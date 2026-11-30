@@ -17,3 +17,6 @@ android/secrets.properties
 
 # HD how-to-play videos are built by tools/hd_build.py and served from Firebase Hosting (too big for git)
 public/videos/*.mp4
+
+public/videos/**/*.mp4
+__pycache__/

@@ -458,7 +458,7 @@ function rulingHtml(r: Ruling, first?: Ruling): string {
   return `<div class="ruling ${r.verdict}">
     <div class="verdict">${label}</div>
     <p class="said">${esc(r.ruling)}</p>
-    <p class="muted">${esc(r.explanation)}</p>
+    <p class="muted">${esc(r.explanation)}</p>${r.deciding ? `<blockquote class="deciding">📖 ${esc(r.deciding)}</blockquote>` : ""}
     ${overturned}
     <div class="meta">${sourceBadge(r)}${canAppeal ? `<button class="flag" id="btn-appeal">🚩 Throw the challenge flag</button>` : ""}</div>
     <div class="cites">${cites}</div>
